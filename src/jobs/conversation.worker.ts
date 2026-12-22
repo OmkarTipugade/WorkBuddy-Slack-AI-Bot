@@ -8,6 +8,10 @@ import type { AIProvider } from '../ai/provider.interface.js';
 import { buildSystemPrompt } from '../ai/system-prompt.js';
 import { db } from '../database/prisma.js';
 import {
+  getTodayCheckInStatus,
+  recordManualCheckIn,
+} from '../modules/check-ins/check-in.service.js';
+import {
   loadRecentConversationContext,
   recordConversationMessage,
 } from '../modules/conversations/conversation.service.js';
@@ -100,10 +104,12 @@ export async function handleConversationJob(
   });
 
   const now = new Date();
+  const localDate = getLocalDateString(now, timezone);
+  const checkInStatus = await getTodayCheckInStatus(user.id, localDate);
   const systemPrompt = buildSystemPrompt({
     preferredName: user.preferredName,
     timezone,
-    currentLocalDate: getLocalDateString(now, timezone),
+    currentLocalDate: localDate,
     currentLocalTime: getLocalTimeHHMM(now, timezone),
     activeTasks: activeTasks.map((t) => ({
       id: t.id,
@@ -117,6 +123,7 @@ export async function handleConversationJob(
       status: t.status,
       priority: t.priority,
     })),
+    checkInStatus,
   });
 
   let rawText: string;
@@ -240,6 +247,39 @@ export async function handleConversationJob(
         confirmLabel: 'Schedule Reminder',
         summary: `Should I schedule this reminder?\n• *Title:* ${intent.reminder.title}\n• *When:* ${intent.reminder.localDate} ${intent.reminder.localTime} (${timezone})`,
       });
+      break;
+    }
+
+    case 'CHECK_IN': {
+      const result = await recordManualCheckIn({
+        userId: user.id,
+        kind: 'MORNING',
+        localDate,
+      });
+      if (result.skipped) {
+        const lastIn = result.state.lastCheckInAt
+          ? formatLocalDateTime(new Date(result.state.lastCheckInAt), timezone)
+          : 'earlier today';
+        replyText = `You're already checked in (at *${lastIn}*). Let me know when you're ready to check out!`;
+      } else {
+        const when = formatLocalDateTime(new Date(result.at!), timezone);
+        replyText = `Checked in at *${when}* (${timezone}). Have a productive day!`;
+      }
+      break;
+    }
+
+    case 'CHECK_OUT': {
+      const result = await recordManualCheckIn({
+        userId: user.id,
+        kind: 'EVENING',
+        localDate,
+      });
+      if (result.skipped) {
+        replyText = "You aren't checked in right now. Say *check in* (or click **Check In** on my Home tab) when you start your day.";
+      } else {
+        const when = formatLocalDateTime(new Date(result.at!), timezone);
+        replyText = `Checked out at *${when}* (${timezone}). Great work today — you can check in again anytime!`;
+      }
       break;
     }
 

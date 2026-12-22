@@ -55,35 +55,102 @@ export async function markCheckInSkipped(checkInId: string) {
   });
 }
 
+export interface DailyCheckInState {
+  checkedIn: boolean;
+  checkedOut: boolean;
+  isCurrentlyCheckedIn: boolean;
+  lastCheckInAt: string | null;
+  lastCheckOutAt: string | null;
+}
+
+function parseTimestamp(response: string | null): string | null {
+  if (!response) return null;
+  try {
+    const parsed = JSON.parse(response) as { at?: string };
+    if (typeof parsed.at === 'string' && !Number.isNaN(Date.parse(parsed.at))) {
+      return parsed.at;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function getRowFallbackTimestamp(row: {
+  response: string | null;
+  updatedAt?: Date | string | null;
+  createdAt?: Date | string | null;
+}): string | null {
+  const fromJson = parseTimestamp(row.response);
+  if (fromJson) return fromJson;
+  const raw = row.updatedAt ?? row.createdAt ?? null;
+  if (!raw) return null;
+  const d = raw instanceof Date ? raw : new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export async function recordManualCheckIn(params: {
   userId: string;
   kind: CheckInKind;
   localDate: string;
-  note?: string | null;
+  at?: Date;
 }) {
+  const timestamp = (params.at ?? new Date()).toISOString();
+  const state = await getTodayCheckInStatus(params.userId, params.localDate);
+
+  if (params.kind === 'MORNING' && state.isCurrentlyCheckedIn) {
+    return { skipped: true, reason: 'ALREADY_CHECKED_IN' as const, state };
+  }
+  if (params.kind === 'EVENING' && !state.isCurrentlyCheckedIn) {
+    return { skipped: true, reason: 'NOT_CHECKED_IN' as const, state };
+  }
+
   const { checkIn } = await claimDailyCheckIn({
     userId: params.userId,
     kind: params.kind,
     localDate: params.localDate,
   });
 
-  const updated = await db.orm.public.CheckIn.where({ id: checkIn.id }).updateFirst({
+  await db.orm.public.CheckIn.where({ id: checkIn.id }).updateFirst({
     status: 'RESPONDED',
-    response: params.note ?? (params.kind === 'MORNING' ? 'Checked in' : 'Checked out'),
+    response: JSON.stringify({
+      action: params.kind === 'MORNING' ? 'IN' : 'OUT',
+      at: timestamp,
+    }),
   });
 
-  return updated ?? checkIn;
+  const nextState = await getTodayCheckInStatus(params.userId, params.localDate);
+  return { skipped: false, at: timestamp, state: nextState };
 }
 
-export async function getTodayCheckInStatus(userId: string, localDate: string) {
+export async function getTodayCheckInStatus(
+  userId: string,
+  localDate: string,
+): Promise<DailyCheckInState> {
   const rows = await db.orm.public.CheckIn.where({ userId, localDate }).all();
   const morning = rows.find((r) => r.kind === 'MORNING' && r.status === 'RESPONDED') ?? null;
   const evening = rows.find((r) => r.kind === 'EVENING' && r.status === 'RESPONDED') ?? null;
+
+  const lastCheckInAt = morning ? getRowFallbackTimestamp(morning) : null;
+  const lastCheckOutAt = evening ? getRowFallbackTimestamp(evening) : null;
+
+  let isCurrentlyCheckedIn = false;
+  if (morning) {
+    if (!evening) {
+      isCurrentlyCheckedIn = true;
+    } else if (lastCheckInAt && lastCheckOutAt) {
+      isCurrentlyCheckedIn = Date.parse(lastCheckInAt) > Date.parse(lastCheckOutAt);
+    } else {
+      isCurrentlyCheckedIn = false;
+    }
+  }
+
   return {
     checkedIn: morning !== null,
     checkedOut: evening !== null,
-    morningNote: morning?.response ?? null,
-    eveningNote: evening?.response ?? null,
+    isCurrentlyCheckedIn,
+    lastCheckInAt,
+    lastCheckOutAt,
   };
 }
 

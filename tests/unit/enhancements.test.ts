@@ -77,7 +77,7 @@ describe('task assignee helpers and Start action', () => {
 });
 
 describe('App Home daily quick actions', () => {
-  it('renders Check In, Check Out, and Quiet Mode toggle buttons with status', () => {
+  it('shows only Check Out with timestamp when currently checked in', () => {
     const home = buildHomeView({
       preferredName: 'Omkar',
       onboarded: true,
@@ -87,13 +87,44 @@ describe('App Home daily quick actions', () => {
       quietMode: false,
       aiEnabled: true,
       timezone: 'Asia/Kolkata',
-      checkInStatus: { checkedIn: true, checkedOut: false },
+      checkInStatus: {
+        checkedIn: true,
+        checkedOut: false,
+        isCurrentlyCheckedIn: true,
+        lastCheckInAt: '2026-12-23T03:30:00.000Z',
+        lastCheckOutAt: null,
+      },
+    });
+    const json = JSON.stringify(home.blocks);
+    expect(json).not.toContain(ACTION_QUICK_CHECK_IN);
+    expect(json).toContain(ACTION_QUICK_CHECK_OUT);
+    expect(json).toContain(ACTION_TOGGLE_QUIET_MODE);
+    expect(json).toContain('Checked in at');
+    expect(json).toContain('9:00');
+  });
+
+  it('shows only Check In with last checkout timestamp after checking out', () => {
+    const home = buildHomeView({
+      preferredName: 'Omkar',
+      onboarded: true,
+      pendingTasks: 2,
+      completedTasks: 1,
+      upcomingReminders: 0,
+      quietMode: false,
+      aiEnabled: true,
+      timezone: 'Asia/Kolkata',
+      checkInStatus: {
+        checkedIn: true,
+        checkedOut: true,
+        isCurrentlyCheckedIn: false,
+        lastCheckInAt: '2026-12-23T03:30:00.000Z',
+        lastCheckOutAt: '2026-12-23T12:30:00.000Z',
+      },
     });
     const json = JSON.stringify(home.blocks);
     expect(json).toContain(ACTION_QUICK_CHECK_IN);
-    expect(json).toContain(ACTION_QUICK_CHECK_OUT);
-    expect(json).toContain(ACTION_TOGGLE_QUIET_MODE);
-    expect(json).toContain('Checked In');
-    expect(json).toContain('Pause Quiet Mode');
+    expect(json).not.toContain(ACTION_QUICK_CHECK_OUT);
+    expect(json).toContain('Checked out at');
+    expect(json).toContain('6:00');
   });
 });

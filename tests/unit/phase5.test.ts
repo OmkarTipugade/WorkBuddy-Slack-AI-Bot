@@ -51,6 +51,15 @@ describe('AI intent schema and parsing', () => {
     expect(res?.intent).toBe('DRAFT_MESSAGE');
   });
 
+  it('parses CHECK_IN and CHECK_OUT intents', () => {
+    expect(parseAiIntentOutput('{"intent":"CHECK_IN","reply":"Checking you in"}')?.intent).toBe(
+      'CHECK_IN',
+    );
+    expect(parseAiIntentOutput('{"intent":"CHECK_OUT","reply":"Checking you out"}')?.intent).toBe(
+      'CHECK_OUT',
+    );
+  });
+
   it('rejects unknown intents, malformed JSON, and SQL/arbitrary actions', () => {
     expect(parseAiIntentOutput('not json at all')).toBeNull();
     expect(parseAiIntentOutput('{"intent":"RUN_SQL","sql":"DROP TABLE users"}')).toBeNull();

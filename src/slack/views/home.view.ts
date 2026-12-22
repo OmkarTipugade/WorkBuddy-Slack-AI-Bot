@@ -51,6 +51,9 @@ export interface HomeViewData {
   checkInStatus?: {
     checkedIn: boolean;
     checkedOut: boolean;
+    isCurrentlyCheckedIn?: boolean;
+    lastCheckInAt?: string | null;
+    lastCheckOutAt?: string | null;
   };
 }
 
@@ -88,13 +91,23 @@ export function buildHomeView(data: HomeViewData): HomeView {
     ],
   });
 
-  const checkedIn = data.checkInStatus?.checkedIn ?? false;
-  const checkedOut = data.checkInStatus?.checkedOut ?? false;
-  const dayStatus = checkedOut
-    ? 'Checked out for today'
-    : checkedIn
-      ? 'Checked in for today'
-      : 'Not checked in yet';
+  const tz = data.timezone ?? 'UTC';
+  const isCheckedIn = data.checkInStatus?.isCurrentlyCheckedIn ?? false;
+  const lastIn = data.checkInStatus?.lastCheckInAt
+    ? formatLocalDateTime(new Date(data.checkInStatus.lastCheckInAt), tz)
+    : null;
+  const lastOut = data.checkInStatus?.lastCheckOutAt
+    ? formatLocalDateTime(new Date(data.checkInStatus.lastCheckOutAt), tz)
+    : null;
+
+  let dayStatus = 'Not checked in yet';
+  if (isCheckedIn) {
+    dayStatus = lastIn ? `Checked in at *${lastIn}*` : 'Checked in for today';
+  } else if (lastOut) {
+    dayStatus = `Checked out at *${lastOut}*`;
+  } else if (data.checkInStatus?.checkedOut) {
+    dayStatus = 'Checked out for today';
+  }
 
   blocks.push({
     type: 'context',
@@ -104,17 +117,23 @@ export function buildHomeView(data: HomeViewData): HomeView {
     type: 'actions',
     block_id: 'quick_daily_actions',
     elements: [
-      {
-        type: 'button',
-        text: { type: 'plain_text', text: checkedIn ? 'Checked In ✓' : 'Check In', emoji: true },
-        ...(checkedIn ? {} : { style: 'primary' as const }),
-        action_id: ACTION_QUICK_CHECK_IN,
-      },
-      {
-        type: 'button',
-        text: { type: 'plain_text', text: checkedOut ? 'Checked Out ✓' : 'Check Out', emoji: true },
-        action_id: ACTION_QUICK_CHECK_OUT,
-      },
+      ...(isCheckedIn
+        ? [
+            {
+              type: 'button' as const,
+              text: { type: 'plain_text' as const, text: 'Check Out', emoji: true },
+              style: 'danger' as const,
+              action_id: ACTION_QUICK_CHECK_OUT,
+            },
+          ]
+        : [
+            {
+              type: 'button' as const,
+              text: { type: 'plain_text' as const, text: 'Check In', emoji: true },
+              style: 'primary' as const,
+              action_id: ACTION_QUICK_CHECK_IN,
+            },
+          ]),
       {
         type: 'button',
         text: {

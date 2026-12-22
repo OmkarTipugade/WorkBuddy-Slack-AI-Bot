@@ -90,7 +90,6 @@ export function registerPersonalizationHandlers(
         userId: user.id,
         kind: 'MORNING',
         localDate,
-        note: 'Checked in from App Home',
       });
 
       await publishHomeView(client, slackTeamId, slackUserId);
@@ -114,7 +113,6 @@ export function registerPersonalizationHandlers(
         userId: user.id,
         kind: 'EVENING',
         localDate,
-        note: 'Checked out from App Home',
       });
 
       await publishHomeView(client, slackTeamId, slackUserId);

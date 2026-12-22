@@ -5,6 +5,11 @@ export interface SystemPromptContext {
   currentLocalTime: string;
   activeTasks: Array<{ id: string; title: string; status: string; priority: string }>;
   completedTasks?: Array<{ id: string; title: string; status: string; priority: string }>;
+  checkInStatus?: {
+    isCurrentlyCheckedIn: boolean;
+    lastCheckInAt: string | null;
+    lastCheckOutAt: string | null;
+  };
 }
 
 export function buildSystemPrompt(ctx: SystemPromptContext): string {
@@ -32,6 +37,11 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
     'Never attempt to access other employees data, execute code, or send messages to other people.',
     nameLine,
     `Current local time for the employee: ${ctx.currentLocalDate} ${ctx.currentLocalTime} (${ctx.timezone}).`,
+    ...(ctx.checkInStatus
+      ? [
+          `Today's check-in state: ${ctx.checkInStatus.isCurrentlyCheckedIn ? 'CHECKED IN' : 'NOT CHECKED IN'}${ctx.checkInStatus.lastCheckInAt ? ` (last check-in: ${ctx.checkInStatus.lastCheckInAt})` : ''}${ctx.checkInStatus.lastCheckOutAt ? ` (last check-out: ${ctx.checkInStatus.lastCheckOutAt})` : ''}.`,
+        ]
+      : []),
     'Employee active tasks (only these belong to them):',
     tasksText,
     ...(completedText ? ['Recently completed tasks:', completedText] : []),
@@ -47,7 +57,10 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
     '- {"intent":"SAVE_MEMORY","reply":"short note","memory":{"content":"..."}}',
     '- {"intent":"DRAFT_MESSAGE","reply":"Here is a private draft (not sent to anyone):","draft":"..."}',
     '- {"intent":"PAUSE_NOTIFICATIONS","reply":"short confirmation","minutes":60}',
+    '- {"intent":"CHECK_IN","reply":"short acknowledgement"}',
+    '- {"intent":"CHECK_OUT","reply":"short acknowledgement"}',
     '',
+    'Use CHECK_IN when the employee asks to check in, start their day, or clock in. Use CHECK_OUT when they ask to check out, end their day, or clock out.',
     'If a reminder date or time is missing or ambiguous, still return CREATE_REMINDER with null for the missing field and ask for clarification in reply.',
   ]
     .filter(Boolean)
