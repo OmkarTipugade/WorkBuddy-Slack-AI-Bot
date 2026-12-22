@@ -1,0 +1,280 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum WorkspaceStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ReminderStatus {
+  PENDING
+  PROCESSING
+  SENT
+  CANCELLED
+  FAILED
+  DELIVERY_UNKNOWN
+}
+
+enum CheckInKind {
+  MORNING
+  EVENING
+}
+
+enum CheckInStatus {
+  PENDING
+  SENT
+  RESPONDED
+  SKIPPED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum PendingActionStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  EXPIRED
+}
+
+enum ProcessedEventStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+enum OutboxJobStatus {
+  PENDING
+  PROCESSING
+  DISPATCHED
+  FAILED
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+model Workspace {
+  id              String           @id @onCreate(uuid(7))
+  slackTeamId     String           @unique
+  status          WorkspaceStatus  @default(ACTIVE)
+  createdAt       DateTime         @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+  users           User[]
+  processedEvents ProcessedEvent[]
+  outboxJobs      OutboxJob[]
+}
+
+model User {
+  id                     String                 @id @onCreate(uuid(7))
+  workspaceId            String
+  slackUserId            String
+  dmChannelId            String?
+  preferredName          String?
+  createdAt              DateTime               @default(now()) @onCreate(now())
+  deletedAt              DateTime?
+  workspace              Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  preference             UserPreference?
+  tasks                  Task[]
+  reminders              Reminder[]
+  memories               Memory[]
+  achievements           Achievement[]
+  checkIns               CheckIn[]
+  conversationMessages   ConversationMessage[]
+  pendingActions         PendingAction[]
+  outboxJobs             OutboxJob[]
+  notificationDeliveries NotificationDelivery[]
+
+  @@unique([workspaceId, slackUserId])
+  @@index([workspaceId])
+}
+
+model UserPreference {
+  id                  String    @id @onCreate(uuid(7))
+  userId              String    @unique
+  timezone            String    @default("UTC")
+  workingDays         Int[]     @default([1, 2, 3, 4, 5])
+  workStart           String    @default("09:00")
+  workEnd             String    @default("17:00")
+  morningEnabled      Boolean   @default(false)
+  eveningEnabled      Boolean   @default(false)
+  checkInTimes        Json(storage: jsonb) @default(sql`'{}'::jsonb`)
+  pausedUntil         DateTime?
+  notificationsPaused Boolean   @default(false)
+  aiConsentAt         DateTime?
+  memoryEnabled       Boolean   @default(false)
+  createdAt           DateTime  @default(now()) @onCreate(now())
+  updatedAt           temporal.UpdatedAt
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id           String        @id @onCreate(uuid(7))
+  userId       String
+  title        String
+  description  String?
+  status       TaskStatus    @default(OPEN)
+  priority     TaskPriority  @default(MEDIUM)
+  dueAt        DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now()) @onCreate(now())
+  updatedAt    temporal.UpdatedAt
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievements Achievement[]
+
+  @@index([userId, status])
+}
+
+model Reminder {
+  id             String         @id @onCreate(uuid(7))
+  userId         String
+  title          String
+  dueAt          DateTime
+  status         ReminderStatus @default(PENDING)
+  revision       Int            @default(1)
+  recurrenceRule String?
+  timezone       String
+  createdAt      DateTime       @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, dueAt])
+  @@index([userId])
+}
+
+model Memory {
+  id         String    @id @onCreate(uuid(7))
+  userId     String
+  content    String
+  approvedAt DateTime
+  updatedAt  temporal.UpdatedAt
+  expiresAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @onCreate(uuid(7))
+  userId      String
+  taskId      String?
+  title       String
+  description String?
+  recordedAt  DateTime @default(now()) @onCreate(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task        Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+model CheckIn {
+  id        String        @id @onCreate(uuid(7))
+  userId    String
+  kind      CheckInKind
+  localDate String
+  response  String?
+  status    CheckInStatus @default(PENDING)
+  createdAt DateTime      @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, localDate])
+}
+
+model ConversationMessage {
+  id             String      @id @onCreate(uuid(7))
+  userId         String
+  role           MessageRole
+  body           String
+  slackMessageTs String?
+  createdAt      DateTime    @default(now()) @onCreate(now())
+  expiresAt      DateTime
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model PendingAction {
+  id        String              @id @onCreate(uuid(7))
+  userId    String
+  type      String
+  payload   Json(storage: jsonb)
+  status    PendingActionStatus @default(PENDING)
+  expiresAt DateTime
+  sourceKey String
+  createdAt DateTime            @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceKey])
+}
+
+model ProcessedEvent {
+  id          String               @id @onCreate(uuid(7))
+  workspaceId String
+  eventKey    String
+  status      ProcessedEventStatus @default(RECEIVED)
+  receivedAt  DateTime             @default(now()) @onCreate(now())
+  expiresAt   DateTime
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, eventKey])
+}
+
+model OutboxJob {
+  id          String          @id @onCreate(uuid(7))
+  workspaceId String
+  userId      String?
+  jobType     String
+  payload     Json(storage: jsonb)
+  dedupeKey   String          @unique
+  status      OutboxJobStatus @default(PENDING)
+  availableAt DateTime        @default(now()) @onCreate(now())
+  leaseUntil  DateTime?
+  attempts    Int             @default(0)
+  createdAt   DateTime        @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, availableAt])
+}
+
+model NotificationDelivery {
+  id             String                     @id @onCreate(uuid(7))
+  userId         String
+  deliveryKey    String                     @unique
+  status         NotificationDeliveryStatus @default(PENDING)
+  slackMessageTs String?
+  attempts       Int                        @default(0)
+  lastErrorCode  String?
+  createdAt      DateTime                   @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
