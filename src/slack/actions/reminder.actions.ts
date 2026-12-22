@@ -19,7 +19,7 @@ import {
 } from '../../shared/authorization.js';
 import { AppError, ValidationError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
-import { buildHomeView } from '../views/home.view.js';
+import { publishHomeView as refreshHomeView } from './preferences.actions.js';
 import {
   ACTION_OPEN_CREATE_REMINDER,
   buildReminderModal,
@@ -40,29 +40,6 @@ async function resolveActor(
     slackTeamId,
     slackUserId,
   };
-}
-
-async function refreshHomeView(
-  client: App['client'],
-  slackTeamId: string,
-  slackUserId: string,
-): Promise<void> {
-  const state = await getHomeState(slackTeamId, slackUserId);
-  await client.views.publish({
-    user_id: slackUserId,
-    view: buildHomeView({
-      preferredName: state.user.preferredName,
-      onboarded: state.onboarded,
-      pendingTasks: state.pendingTasks,
-      completedTasks: state.completedTasks,
-      upcomingReminders: state.upcomingReminders,
-      quietMode: state.quietMode,
-      aiEnabled: Boolean(state.preference?.aiConsentAt),
-      timezone: state.preference?.timezone ?? null,
-      tasks: state.tasks,
-      reminders: state.reminders,
-    }),
-  });
 }
 
 export function registerReminderHandlers(

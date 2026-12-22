@@ -30,8 +30,40 @@ const STATUS_OPTIONS = [
   { text: { type: 'plain_text' as const, text: 'In progress' }, value: 'IN_PROGRESS' },
 ];
 
+const ASSIGNED_PREFIX_RE = /^Assigned to:\s*([^\n]+)(?:\n\n?|\n|$)/i;
+
+export function parseTaskAssignee(description: string | null | undefined): {
+  assignee: string | null;
+  body: string | null;
+} {
+  if (!description) return { assignee: null, body: null };
+  const match = ASSIGNED_PREFIX_RE.exec(description);
+  if (!match) return { assignee: null, body: description };
+  const assignee = (match[1] ?? '').trim() || null;
+  const rest = description.slice(match[0].length).trim();
+  return { assignee, body: rest.length > 0 ? rest : null };
+}
+
+export function formatTaskDescriptionWithAssignee(
+  assignee: string | null | undefined,
+  body: string | null | undefined,
+): string | null {
+  const cleanAssignee = assignee?.trim() ?? '';
+  const cleanBody = body?.trim() ?? '';
+  if (cleanAssignee && cleanBody) {
+    return `Assigned to: ${cleanAssignee}\n\n${cleanBody}`;
+  }
+  if (cleanAssignee) {
+    return `Assigned to: ${cleanAssignee}`;
+  }
+  return cleanBody || null;
+}
+
 export function buildTaskModal(options: TaskModalOptions): ModalView {
   const isEdit = options.mode === 'edit';
+  const { assignee: initialAssignee, body: initialBody } = parseTaskAssignee(
+    options.initial?.description,
+  );
   const priority = options.initial?.priority ?? 'MEDIUM';
   const initialPriority =
     PRIORITY_OPTIONS.find((o) => o.value === priority) ?? PRIORITY_OPTIONS[1]!;
@@ -64,6 +96,19 @@ export function buildTaskModal(options: TaskModalOptions): ModalView {
     },
     {
       type: 'input',
+      block_id: 'assignee_block',
+      optional: true,
+      label: { type: 'plain_text', text: 'Assign to (optional)' },
+      hint: { type: 'plain_text', text: 'Example: Me, @alex, or Design team' },
+      element: {
+        type: 'plain_text_input',
+        action_id: 'assignee',
+        max_length: 80,
+        ...(initialAssignee ? { initial_value: initialAssignee } : {}),
+      },
+    },
+    {
+      type: 'input',
       block_id: 'description_block',
       optional: true,
       label: { type: 'plain_text', text: 'Description' },
@@ -71,10 +116,8 @@ export function buildTaskModal(options: TaskModalOptions): ModalView {
         type: 'plain_text_input',
         action_id: 'description',
         multiline: true,
-        max_length: 1000,
-        ...(options.initial?.description
-          ? { initial_value: options.initial.description }
-          : {}),
+        max_length: 900,
+        ...(initialBody ? { initial_value: initialBody } : {}),
       },
     },
     {

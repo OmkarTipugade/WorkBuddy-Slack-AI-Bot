@@ -1,4 +1,6 @@
 import { db } from '../../database/prisma.js';
+import { getLocalDateString } from '../../shared/time.js';
+import { getTodayCheckInStatus } from '../check-ins/check-in.service.js';
 import { upsertUserPreference } from '../preferences/preference.service.js';
 import type { OnboardingPreferencesInput } from '../preferences/preference.schema.js';
 import { ensureWorkspace, upsertUser } from '../users/user.service.js';
@@ -57,6 +59,9 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     .limit(5)
     .all();
 
+  const tz = preference?.timezone ?? 'UTC';
+  const checkInStatus = await getTodayCheckInStatus(user.id, getLocalDateString(now, tz));
+
   return {
     workspace,
     user,
@@ -68,6 +73,7 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     reminders,
     memories,
     achievements,
+    checkInStatus,
     upcomingReminders: reminders.length,
     quietMode: Boolean(
       preference?.notificationsPaused ||

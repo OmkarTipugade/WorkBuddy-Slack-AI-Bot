@@ -24,6 +24,10 @@ import {
 import { ACTION_OPEN_PRIVACY } from './privacy.modal.js';
 import { ACTION_OPEN_CREATE_REMINDER } from './reminder.modal.js';
 
+export const ACTION_QUICK_CHECK_IN = 'quick_check_in';
+export const ACTION_QUICK_CHECK_OUT = 'quick_check_out';
+export const ACTION_TOGGLE_QUIET_MODE = 'toggle_quiet_mode';
+
 export interface ReminderDisplayItem {
   id: string;
   title: string;
@@ -44,6 +48,10 @@ export interface HomeViewData {
   reminders?: ReminderDisplayItem[];
   memories?: MemoryDisplayItem[];
   achievements?: AchievementDisplayItem[];
+  checkInStatus?: {
+    checkedIn: boolean;
+    checkedOut: boolean;
+  };
 }
 
 export function buildHomeView(data: HomeViewData): HomeView {
@@ -77,6 +85,45 @@ export function buildHomeView(data: HomeViewData): HomeView {
       { type: 'mrkdwn', text: `*Completed tasks*\n${data.completedTasks}` },
       { type: 'mrkdwn', text: `*Upcoming reminders*\n${data.upcomingReminders}` },
       { type: 'mrkdwn', text: `*Quiet mode*\n${data.quietMode ? 'On' : 'Off'}` },
+    ],
+  });
+
+  const checkedIn = data.checkInStatus?.checkedIn ?? false;
+  const checkedOut = data.checkInStatus?.checkedOut ?? false;
+  const dayStatus = checkedOut
+    ? 'Checked out for today'
+    : checkedIn
+      ? 'Checked in for today'
+      : 'Not checked in yet';
+
+  blocks.push({
+    type: 'context',
+    elements: [{ type: 'mrkdwn', text: `*Today:* ${dayStatus}` }],
+  });
+  blocks.push({
+    type: 'actions',
+    block_id: 'quick_daily_actions',
+    elements: [
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: checkedIn ? 'Checked In ✓' : 'Check In', emoji: true },
+        ...(checkedIn ? {} : { style: 'primary' as const }),
+        action_id: ACTION_QUICK_CHECK_IN,
+      },
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: checkedOut ? 'Checked Out ✓' : 'Check Out', emoji: true },
+        action_id: ACTION_QUICK_CHECK_OUT,
+      },
+      {
+        type: 'button',
+        text: {
+          type: 'plain_text',
+          text: data.quietMode ? 'Resume Notifications' : 'Pause Quiet Mode',
+          emoji: true,
+        },
+        action_id: ACTION_TOGGLE_QUIET_MODE,
+      },
     ],
   });
 

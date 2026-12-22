@@ -1,10 +1,10 @@
 import type { App } from '@slack/bolt';
-import { getHomeState } from '../../modules/onboarding/onboarding.service.js';
 import {
   cancelTask,
   completeTask,
   createTask,
   getTaskById,
+  startTask,
   updateTask,
 } from '../../modules/tasks/task.service.js';
 import { getUserWithWorkspace } from '../../modules/users/user.service.js';
@@ -20,11 +20,15 @@ import {
   ACTION_COMPLETE_TASK,
   ACTION_EDIT_TASK,
   ACTION_OPEN_CREATE_TASK,
+  ACTION_START_TASK,
   CALLBACK_CREATE_TASK_SUBMIT,
   CALLBACK_EDIT_TASK_SUBMIT,
 } from '../blocks/tasks.blocks.js';
-import { buildHomeView } from '../views/home.view.js';
-import { buildTaskModal } from '../views/task.modal.js';
+import { publishHomeView as refreshHomeView } from './preferences.actions.js';
+import {
+  buildTaskModal,
+  formatTaskDescriptionWithAssignee,
+} from '../views/task.modal.js';
 
 async function resolveActor(
   teamIdRaw: string | undefined,
@@ -40,28 +44,6 @@ async function resolveActor(
     slackTeamId,
     slackUserId,
   };
-}
-
-async function refreshHomeView(
-  client: App['client'],
-  slackTeamId: string,
-  slackUserId: string,
-): Promise<void> {
-  const state = await getHomeState(slackTeamId, slackUserId);
-  await client.views.publish({
-    user_id: slackUserId,
-    view: buildHomeView({
-      preferredName: state.user.preferredName,
-      onboarded: state.onboarded,
-      pendingTasks: state.pendingTasks,
-      completedTasks: state.completedTasks,
-      upcomingReminders: state.upcomingReminders,
-      quietMode: state.quietMode,
-      aiEnabled: Boolean(state.preference?.aiConsentAt),
-      timezone: state.preference?.timezone ?? null,
-      tasks: state.tasks,
-    }),
-  });
 }
 
 export function registerTaskHandlers(
@@ -114,6 +96,21 @@ export function registerTaskHandlers(
     }
   });
 
+  app.action(ACTION_START_TASK, async ({ ack, body, action, client }) => {
+    await ack();
+    try {
+      const b = body as { team?: { id?: string } | null; user: { id: string } };
+      const act = action as { value?: string };
+      if (!act.value) return;
+
+      const actor = await resolveActor(b.team?.id, b.user.id, options.allowedTeamId);
+      await startTask(actor, act.value);
+      await refreshHomeView(client, actor.slackTeamId, actor.slackUserId);
+    } catch (err) {
+      options.logger.error('Failed to start task', { err });
+    }
+  });
+
   app.action(ACTION_COMPLETE_TASK, async ({ ack, body, action, client }) => {
     await ack();
     try {
@@ -149,7 +146,9 @@ export function registerTaskHandlers(
       const actor = await resolveActor(body.team?.id, body.user.id, options.allowedTeamId);
       const values = view.state.values;
       const title = values['title_block']?.['title']?.value ?? '';
-      const description = values['description_block']?.['description']?.value ?? null;
+      const assignee = values['assignee_block']?.['assignee']?.value ?? null;
+      const bodyText = values['description_block']?.['description']?.value ?? null;
+      const description = formatTaskDescriptionWithAssignee(assignee, bodyText);
       const priority = values['priority_block']?.['priority']?.selected_option?.value ?? 'MEDIUM';
       const dueDate = values['due_date_block']?.['due_date']?.selected_date ?? null;
 
@@ -200,7 +199,9 @@ export function registerTaskHandlers(
 
       const values = view.state.values;
       const title = values['title_block']?.['title']?.value ?? '';
-      const description = values['description_block']?.['description']?.value ?? null;
+      const assignee = values['assignee_block']?.['assignee']?.value ?? null;
+      const bodyText = values['description_block']?.['description']?.value ?? null;
+      const description = formatTaskDescriptionWithAssignee(assignee, bodyText);
       const priority = values['priority_block']?.['priority']?.selected_option?.value ?? 'MEDIUM';
       const status = values['status_block']?.['status']?.selected_option?.value ?? 'OPEN';
       const dueDate = values['due_date_block']?.['due_date']?.selected_date ?? null;

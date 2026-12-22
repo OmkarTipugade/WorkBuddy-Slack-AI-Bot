@@ -2,6 +2,7 @@ import type { KnownBlock } from '@slack/types';
 import type { TaskPriority, TaskStatus } from '../../modules/tasks/task.schema.js';
 
 export const ACTION_OPEN_CREATE_TASK = 'open_create_task_modal';
+export const ACTION_START_TASK = 'start_task';
 export const ACTION_EDIT_TASK = 'edit_task_modal';
 export const ACTION_COMPLETE_TASK = 'complete_task';
 export const ACTION_CANCEL_TASK = 'cancel_task';
@@ -89,6 +90,16 @@ export function buildTasksSectionBlocks(
         type: 'actions',
         block_id: `task_actions_${task.id}`,
         elements: [
+          ...(task.status === 'OPEN'
+            ? [
+                {
+                  type: 'button' as const,
+                  text: { type: 'plain_text' as const, text: 'Start' },
+                  action_id: ACTION_START_TASK,
+                  value: task.id,
+                },
+              ]
+            : []),
           {
             type: 'button',
             text: { type: 'plain_text', text: 'Complete' },

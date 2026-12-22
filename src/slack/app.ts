@@ -4,7 +4,10 @@ import { onboardingPreferencesSchema } from '../modules/preferences/preference.s
 import { assertAllowedWorkspace, assertVerifiedSlackUser } from '../shared/authorization.js';
 import type { Logger } from '../shared/logger.js';
 import { registerPendingActionHandlers } from './actions/pending-action.actions.js';
-import { registerPersonalizationHandlers } from './actions/preferences.actions.js';
+import {
+  publishHomeView,
+  registerPersonalizationHandlers,
+} from './actions/preferences.actions.js';
 import { registerPrivacyHandlers } from './actions/privacy.actions.js';
 import { registerReminderHandlers } from './actions/reminder.actions.js';
 import { registerTaskHandlers } from './actions/task.actions.js';
@@ -15,7 +18,6 @@ import {
 } from './blocks/welcome.blocks.js';
 import { registerAppHomeHandler } from './events/app-home.event.js';
 import { registerMessageHandler } from './events/message.event.js';
-import { buildHomeView } from './views/home.view.js';
 import { buildOnboardingModal } from './views/onboarding.modal.js';
 
 export interface SlackAppConfig {
@@ -167,24 +169,7 @@ export function createSlackApp(config: SlackAppConfig): {
         preferences: parsed.data,
       });
 
-      const homeState = await getHomeState(teamId, slackUserId);
-      await client.views.publish({
-        user_id: slackUserId,
-        view: buildHomeView({
-          preferredName: homeState.user.preferredName,
-          onboarded: homeState.onboarded,
-          pendingTasks: homeState.pendingTasks,
-          completedTasks: homeState.completedTasks,
-          upcomingReminders: homeState.upcomingReminders,
-          quietMode: homeState.quietMode,
-          aiEnabled: Boolean(homeState.preference?.aiConsentAt),
-          timezone: homeState.preference?.timezone ?? null,
-          tasks: homeState.tasks,
-          reminders: homeState.reminders,
-          memories: homeState.memories,
-          achievements: homeState.achievements,
-        }),
-      });
+      await publishHomeView(client, teamId, slackUserId);
     } catch (err) {
       config.logger.error('Failed to handle onboarding modal submission', { err });
       await ack({

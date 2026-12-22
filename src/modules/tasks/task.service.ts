@@ -138,6 +138,29 @@ export async function completeTask(actor: VerifiedActor, taskId: string) {
   throw new ConflictError('Cancelled tasks cannot be completed');
 }
 
+export async function startTask(actor: VerifiedActor, taskId: string) {
+  const parsed = completeTaskSchema.safeParse({ taskId });
+  if (!parsed.success) {
+    throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+
+  const existing = await findTaskByIdForOwner(actor.userId, parsed.data.taskId);
+  if (!existing) {
+    throw new NotFoundError('Task not found');
+  }
+  if (existing.status === 'IN_PROGRESS') {
+    return existing;
+  }
+  if (existing.status === 'COMPLETED' || existing.status === 'CANCELLED') {
+    throw new ConflictError('Cannot start a completed or cancelled task');
+  }
+
+  const updated = await updateTaskForOwner(actor.userId, parsed.data.taskId, {
+    status: 'IN_PROGRESS',
+  });
+  return updated ?? existing;
+}
+
 export async function cancelTask(actor: VerifiedActor, taskId: string) {
   const parsed = completeTaskSchema.safeParse({ taskId });
   if (!parsed.success) {

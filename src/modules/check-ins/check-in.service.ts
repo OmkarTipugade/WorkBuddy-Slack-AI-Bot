@@ -55,6 +55,38 @@ export async function markCheckInSkipped(checkInId: string) {
   });
 }
 
+export async function recordManualCheckIn(params: {
+  userId: string;
+  kind: CheckInKind;
+  localDate: string;
+  note?: string | null;
+}) {
+  const { checkIn } = await claimDailyCheckIn({
+    userId: params.userId,
+    kind: params.kind,
+    localDate: params.localDate,
+  });
+
+  const updated = await db.orm.public.CheckIn.where({ id: checkIn.id }).updateFirst({
+    status: 'RESPONDED',
+    response: params.note ?? (params.kind === 'MORNING' ? 'Checked in' : 'Checked out'),
+  });
+
+  return updated ?? checkIn;
+}
+
+export async function getTodayCheckInStatus(userId: string, localDate: string) {
+  const rows = await db.orm.public.CheckIn.where({ userId, localDate }).all();
+  const morning = rows.find((r) => r.kind === 'MORNING' && r.status === 'RESPONDED') ?? null;
+  const evening = rows.find((r) => r.kind === 'EVENING' && r.status === 'RESPONDED') ?? null;
+  return {
+    checkedIn: morning !== null,
+    checkedOut: evening !== null,
+    morningNote: morning?.response ?? null,
+    eveningNote: evening?.response ?? null,
+  };
+}
+
 export function buildDeterministicCheckInText(params: {
   kind: CheckInKind;
   preferredName?: string | null;
