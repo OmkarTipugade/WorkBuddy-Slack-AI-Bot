@@ -16,6 +16,7 @@ import {
   recordConversationMessage,
 } from '../modules/conversations/conversation.service.js';
 import { createPendingProposal } from '../modules/pending-actions/pending-action.service.js';
+import { listUpcomingRemindersForOwner } from '../modules/reminders/reminder.repository.js';
 import { formatLocalDateTime, getLocalDateString } from '../shared/time.js';
 import type { Logger } from '../shared/logger.js';
 import { buildConfirmationBlocks } from '../slack/blocks/conversation.blocks.js';
@@ -106,6 +107,7 @@ export async function handleConversationJob(
   const now = new Date();
   const localDate = getLocalDateString(now, timezone);
   const checkInStatus = await getTodayCheckInStatus(user.id, localDate);
+  const upcomingReminders = await listUpcomingRemindersForOwner(user.id, 15);
   const systemPrompt = buildSystemPrompt({
     preferredName: user.preferredName,
     timezone,
@@ -122,6 +124,11 @@ export async function handleConversationJob(
       title: t.title,
       status: t.status,
       priority: t.priority,
+    })),
+    upcomingReminders: upcomingReminders.map((r) => ({
+      id: r.id,
+      title: r.title,
+      when: `${formatLocalDateTime(r.dueAt, r.timezone)} (${r.timezone})`,
     })),
     checkInStatus,
   });
@@ -171,6 +178,18 @@ export async function handleConversationJob(
           .slice(0, 10)
           .map((t) => `• *${t.title}* (${t.priority}, ${t.status})`);
         replyText = `${intent.reply ?? 'Here are your active tasks:'}\n${lines.join('\n')}`;
+      }
+      break;
+    }
+
+    case 'LIST_REMINDERS': {
+      if (upcomingReminders.length === 0) {
+        replyText = "You don't have any upcoming reminders scheduled. Click *New Reminder* on my *Home* tab or ask me to set one!";
+      } else {
+        const lines = upcomingReminders
+          .slice(0, 10)
+          .map((r) => `• *${r.title}* — ${formatLocalDateTime(r.dueAt, r.timezone)} (${r.timezone})`);
+        replyText = `${intent.reply ?? 'Here are your upcoming reminders:'}\n${lines.join('\n')}`;
       }
       break;
     }

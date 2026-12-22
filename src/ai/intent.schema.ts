@@ -16,6 +16,10 @@ export const aiIntentSchema = z.discriminatedUnion('intent', [
     reply: z.string().min(1).max(1000).optional(),
   }),
   z.object({
+    intent: z.literal('LIST_REMINDERS'),
+    reply: z.string().min(1).max(1000).optional(),
+  }),
+  z.object({
     intent: z.literal('CREATE_TASK'),
     reply: z.string().min(1).max(1000).optional(),
     task: z.object({

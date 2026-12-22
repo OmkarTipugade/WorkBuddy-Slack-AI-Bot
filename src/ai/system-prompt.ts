@@ -5,6 +5,7 @@ export interface SystemPromptContext {
   currentLocalTime: string;
   activeTasks: Array<{ id: string; title: string; status: string; priority: string }>;
   completedTasks?: Array<{ id: string; title: string; status: string; priority: string }>;
+  upcomingReminders?: Array<{ id: string; title: string; when: string }>;
   checkInStatus?: {
     isCurrentlyCheckedIn: boolean;
     lastCheckInAt: string | null;
@@ -29,6 +30,13 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
           .map((t) => `- [${t.id}] (${t.status}, ${t.priority}) ${t.title}`)
           .join('\n')
       : null;
+  const remindersText =
+    ctx.upcomingReminders && ctx.upcomingReminders.length > 0
+      ? ctx.upcomingReminders
+          .slice(0, 10)
+          .map((r) => `- [${r.id}] ${r.title} (${r.when})`)
+          .join('\n')
+      : null;
 
   return [
     'You are WorkBuddy, a friendly, concise, private AI work friend on Slack.',
@@ -44,12 +52,14 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
       : []),
     'Employee active tasks (only these belong to them):',
     tasksText,
+    ...(remindersText ? ['Upcoming reminders:', remindersText] : []),
     ...(completedText ? ['Recently completed tasks:', completedText] : []),
     '',
     'Respond with STRICT JSON ONLY (no markdown fences, no extra prose) matching one of these shapes:',
     '- {"intent":"CHAT","reply":"short friendly message"}',
     '- {"intent":"PLAN_DAY","reply":"concise practical day plan using the listed tasks"}',
     '- {"intent":"LIST_TASKS","reply":"optional short intro"}',
+    '- {"intent":"LIST_REMINDERS","reply":"optional short intro"}',
     '- {"intent":"CREATE_TASK","reply":"proposed task summary","task":{"title":"...","description":"optional","priority":"LOW|MEDIUM|HIGH","dueDate":"YYYY-MM-DD or null"}}',
     '- {"intent":"COMPLETE_TASK","reply":"confirmation question","taskId":"exact id from list","taskTitle":"title"}',
     '- {"intent":"CREATE_REMINDER","reply":"proposed reminder summary or clarifying question if date/time is ambiguous","reminder":{"title":"...","localDate":"YYYY-MM-DD or null","localTime":"HH:MM or null"}}',

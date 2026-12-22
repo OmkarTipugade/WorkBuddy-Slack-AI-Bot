@@ -51,13 +51,16 @@ describe('AI intent schema and parsing', () => {
     expect(res?.intent).toBe('DRAFT_MESSAGE');
   });
 
-  it('parses CHECK_IN and CHECK_OUT intents', () => {
+  it('parses CHECK_IN, CHECK_OUT, and LIST_REMINDERS intents', () => {
     expect(parseAiIntentOutput('{"intent":"CHECK_IN","reply":"Checking you in"}')?.intent).toBe(
       'CHECK_IN',
     );
     expect(parseAiIntentOutput('{"intent":"CHECK_OUT","reply":"Checking you out"}')?.intent).toBe(
       'CHECK_OUT',
     );
+    expect(
+      parseAiIntentOutput('{"intent":"LIST_REMINDERS","reply":"Here are your reminders:"}')?.intent,
+    ).toBe('LIST_REMINDERS');
   });
 
   it('rejects unknown intents, malformed JSON, and SQL/arbitrary actions', () => {
