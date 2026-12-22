@@ -1,5 +1,7 @@
 import type { App } from '@slack/bolt';
 import { db } from '../../database/prisma.js';
+import { recordAchievement } from '../../modules/achievements/achievement.service.js';
+import { saveApprovedMemory } from '../../modules/memories/memory.service.js';
 import { claimPendingProposal } from '../../modules/pending-actions/pending-action.service.js';
 import { createReminder } from '../../modules/reminders/reminder.service.js';
 import { completeTask, createTask } from '../../modules/tasks/task.service.js';
@@ -81,7 +83,20 @@ export function registerPendingActionHandlers(
         resultMessage = `Task saved: *${task.title}* (${task.priority}). View it on your *Home* tab.`;
       } else if (proposal.type === 'COMPLETE_TASK') {
         const task = await completeTask(actor, String(payload['taskId'] ?? ''));
-        resultMessage = `Marked complete: ~${task.title}~. Nice work!`;
+        await recordAchievement(actor, {
+          title: `Completed: ${task.title}`,
+          taskId: task.id,
+        });
+        resultMessage = `Marked complete: ~${task.title}~. Nice work! Recorded privately in your wins.`;
+      } else if (proposal.type === 'RECORD_ACHIEVEMENT') {
+        const { achievement } = await recordAchievement(actor, {
+          title: String(payload['title'] ?? ''),
+          description: (payload['description'] as string | null) ?? null,
+        });
+        resultMessage = `Recorded private win: *${achievement.title}*.`;
+      } else if (proposal.type === 'SAVE_MEMORY') {
+        const memory = await saveApprovedMemory(actor, String(payload['content'] ?? ''));
+        resultMessage = `Saved to your approved memories: "${memory.content}". Manage it anytime on your *Home* tab.`;
       } else if (proposal.type === 'CREATE_REMINDER') {
         const reminder = await createReminder(actor, {
           title: String(payload['title'] ?? ''),

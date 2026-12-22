@@ -5,6 +5,14 @@ import {
 } from '../../jobs/reminder.worker.js';
 import { formatLocalDateTime } from '../../shared/time.js';
 import {
+  buildAchievementsSectionBlocks,
+  type AchievementDisplayItem,
+} from '../blocks/achievements.blocks.js';
+import {
+  buildMemorySectionBlocks,
+  type MemoryDisplayItem,
+} from '../blocks/memory.blocks.js';
+import {
   buildTasksSectionBlocks,
   type TaskDisplayItem,
 } from '../blocks/tasks.blocks.js';
@@ -33,6 +41,8 @@ export interface HomeViewData {
   timezone?: string | null;
   tasks?: TaskDisplayItem[];
   reminders?: ReminderDisplayItem[];
+  memories?: MemoryDisplayItem[];
+  achievements?: AchievementDisplayItem[];
 }
 
 export function buildHomeView(data: HomeViewData): HomeView {
@@ -120,6 +130,10 @@ export function buildHomeView(data: HomeViewData): HomeView {
     }
   }
 
+  blocks.push({ type: 'divider' });
+  blocks.push(...buildMemorySectionBlocks(data.memories ?? []));
+  blocks.push({ type: 'divider' });
+  blocks.push(...buildAchievementsSectionBlocks(data.achievements ?? []));
   blocks.push({ type: 'divider' });
 
   blocks.push({

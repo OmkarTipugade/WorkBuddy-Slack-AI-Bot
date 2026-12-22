@@ -4,6 +4,7 @@ import { onboardingPreferencesSchema } from '../modules/preferences/preference.s
 import { assertAllowedWorkspace, assertVerifiedSlackUser } from '../shared/authorization.js';
 import type { Logger } from '../shared/logger.js';
 import { registerPendingActionHandlers } from './actions/pending-action.actions.js';
+import { registerPersonalizationHandlers } from './actions/preferences.actions.js';
 import { registerReminderHandlers } from './actions/reminder.actions.js';
 import { registerTaskHandlers } from './actions/task.actions.js';
 import {
@@ -58,6 +59,7 @@ export function createSlackApp(config: SlackAppConfig): {
   registerTaskHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
   registerReminderHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
   registerPendingActionHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
+  registerPersonalizationHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
 
   const openModalHandler = async ({
     ack,
@@ -177,6 +179,8 @@ export function createSlackApp(config: SlackAppConfig): {
           timezone: homeState.preference?.timezone ?? null,
           tasks: homeState.tasks,
           reminders: homeState.reminders,
+          memories: homeState.memories,
+          achievements: homeState.achievements,
         }),
       });
     } catch (err) {

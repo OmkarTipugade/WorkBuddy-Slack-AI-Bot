@@ -45,6 +45,18 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     .limit(15)
     .all();
 
+  const now = new Date();
+  const rawMemories = await db.orm.public.Memory.where({ userId: user.id })
+    .orderBy((m) => m.approvedAt.desc())
+    .limit(15)
+    .all();
+  const memories = rawMemories.filter((m) => m.expiresAt === null || m.expiresAt > now);
+
+  const achievements = await db.orm.public.Achievement.where({ userId: user.id })
+    .orderBy((a) => a.recordedAt.desc())
+    .limit(5)
+    .all();
+
   return {
     workspace,
     user,
@@ -54,6 +66,8 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     completedTasks,
     tasks,
     reminders,
+    memories,
+    achievements,
     upcomingReminders: reminders.length,
     quietMode: Boolean(
       preference?.notificationsPaused ||

@@ -29,6 +29,8 @@ export function registerAppHomeHandler(
           timezone: state.preference?.timezone ?? null,
           tasks: state.tasks,
           reminders: state.reminders,
+          memories: state.memories,
+          achievements: state.achievements,
         }),
       });
     } catch (err) {

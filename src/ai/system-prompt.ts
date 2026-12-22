@@ -4,7 +4,7 @@ export interface SystemPromptContext {
   currentLocalDate: string;
   currentLocalTime: string;
   activeTasks: Array<{ id: string; title: string; status: string; priority: string }>;
-  completedTasks: Array<{ id: string; title: string; status: string; priority: string }>;
+  completedTasks?: Array<{ id: string; title: string; status: string; priority: string }>;
 }
 
 export function buildSystemPrompt(ctx: SystemPromptContext): string {
@@ -17,6 +17,14 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
           .join('\n')
       : '(none)';
 
+  const completedText =
+    ctx.completedTasks && ctx.completedTasks.length > 0
+      ? ctx.completedTasks
+          .slice(0, 10)
+          .map((t) => `- [${t.id}] (${t.status}, ${t.priority}) ${t.title}`)
+          .join('\n')
+      : null;
+
   return [
     'You are WorkBuddy, a friendly, concise, private AI work friend on Slack.',
     'Always identify honestly as an AI if asked. Never claim a task, reminder, or memory was saved until the backend confirms it.',
@@ -26,6 +34,7 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
     `Current local time for the employee: ${ctx.currentLocalDate} ${ctx.currentLocalTime} (${ctx.timezone}).`,
     'Employee active tasks (only these belong to them):',
     tasksText,
+    ...(completedText ? ['Recently completed tasks:', completedText] : []),
     '',
     'Respond with STRICT JSON ONLY (no markdown fences, no extra prose) matching one of these shapes:',
     '- {"intent":"CHAT","reply":"short friendly message"}',

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { WebClient } from '@slack/web-api';
 import { JarvisLabsProvider } from './ai/jarvislabs.provider.js';
 import { loadEnv } from './config/env.js';
+import { runCheckInCycle } from './jobs/check-in.worker.js';
 import { registerConversationWorker } from './jobs/conversation.worker.js';
 import { dispatchPendingOutboxJobs } from './jobs/outbox.dispatcher.js';
 import { createQueue } from './jobs/queue.js';
@@ -27,6 +28,7 @@ async function start(): Promise<void> {
         })
       : null;
 
+  let checkInTimer: NodeJS.Timeout | undefined;
   if (env.SLACK_BOT_TOKEN) {
     const slackClient = new WebClient(env.SLACK_BOT_TOKEN);
     await registerConversationWorker(boss, { aiProvider, slackClient, logger });
@@ -34,6 +36,24 @@ async function start(): Promise<void> {
     logger.info('Registered Slack conversation and reminder workers', {
       aiConfigured: aiProvider !== null,
     });
+
+    let checkingIn = false;
+    checkInTimer = setInterval(() => {
+      if (checkingIn) return;
+      checkingIn = true;
+      void (async () => {
+        try {
+          const result = await runCheckInCycle(slackClient, logger);
+          if (result.sent > 0) {
+            logger.info('Sent check-ins', result);
+          }
+        } catch (err) {
+          logger.error('Check-in cycle failed', { err });
+        } finally {
+          checkingIn = false;
+        }
+      })();
+    }, 60_000);
   } else {
     logger.warn('SLACK_BOT_TOKEN not set; Slack delivery workers not registered');
   }
@@ -79,6 +99,7 @@ async function start(): Promise<void> {
     logger.info('Shutting down background worker', { signal });
     clearInterval(pollTimer);
     clearInterval(reconcileTimer);
+    if (checkInTimer) clearInterval(checkInTimer);
     clearInterval(heartbeat);
     void boss.stop().finally(() => process.exit(0));
   };

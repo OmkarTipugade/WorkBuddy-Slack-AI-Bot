@@ -85,6 +85,12 @@ export async function handleConversationJob(
     .limit(15)
     .all();
 
+  const completedTasks = await db.orm.public.Task.where({ userId: user.id })
+    .where((t) => t.status.eq('COMPLETED'))
+    .orderBy((t) => t.completedAt.desc())
+    .limit(10)
+    .all();
+
   const history = await loadRecentConversationContext(user.id, 10);
   await recordConversationMessage({
     userId: user.id,
@@ -100,6 +106,12 @@ export async function handleConversationJob(
     currentLocalDate: getLocalDateString(now, timezone),
     currentLocalTime: getLocalTimeHHMM(now, timezone),
     activeTasks: activeTasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+    })),
+    completedTasks: completedTasks.map((t) => ({
       id: t.id,
       title: t.title,
       status: t.status,
@@ -249,10 +261,45 @@ export async function handleConversationJob(
       break;
     }
 
-    case 'RECORD_ACHIEVEMENT':
+    case 'RECORD_ACHIEVEMENT': {
+      const proposal = await createPendingProposal({
+        userId: user.id,
+        type: 'RECORD_ACHIEVEMENT',
+        payload: {
+          title: intent.achievement.title,
+          description: intent.achievement.description ?? null,
+        },
+        sourceKey: `ai:${data.deliveryKey}:achievement`,
+      });
+      replyText = `Confirm saving private win: ${intent.achievement.title}`;
+      blocks = buildConfirmationBlocks({
+        actionId: proposal.id,
+        confirmLabel: 'Save Win',
+        summary: `Should I record this private achievement?\n• *Title:* ${intent.achievement.title}`,
+      });
+      break;
+    }
+
     case 'SAVE_MEMORY': {
-      replyText =
-        'Memory and achievement saving will be enabled in the next phase — nothing has been saved yet.';
+      if (!pref?.memoryEnabled) {
+        replyText =
+          'Saved memories are currently turned off in your *Settings & Privacy* preferences. Enable them on the *Home* tab if you want me to ask before remembering notes.';
+        break;
+      }
+      const proposal = await createPendingProposal({
+        userId: user.id,
+        type: 'SAVE_MEMORY',
+        payload: {
+          content: intent.memory.content,
+        },
+        sourceKey: `ai:${data.deliveryKey}:memory`,
+      });
+      replyText = `Confirm saving memory: ${intent.memory.content}`;
+      blocks = buildConfirmationBlocks({
+        actionId: proposal.id,
+        confirmLabel: 'Remember This',
+        summary: `Should I remember this note? (You can delete it anytime from your *Home* tab.)\n> ${intent.memory.content}`,
+      });
       break;
     }
   }
