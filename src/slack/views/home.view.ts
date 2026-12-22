@@ -1,5 +1,10 @@
 import type { HomeView, KnownBlock } from '@slack/types';
 import {
+  ACTION_REMINDER_CANCEL,
+  ACTION_REMINDER_SNOOZE_15,
+} from '../../jobs/reminder.worker.js';
+import { formatLocalDateTime } from '../../shared/time.js';
+import {
   buildTasksSectionBlocks,
   type TaskDisplayItem,
 } from '../blocks/tasks.blocks.js';
@@ -8,6 +13,14 @@ import {
   ACTION_OPEN_PREFERENCES,
   buildWelcomeBlocks,
 } from '../blocks/welcome.blocks.js';
+import { ACTION_OPEN_CREATE_REMINDER } from './reminder.modal.js';
+
+export interface ReminderDisplayItem {
+  id: string;
+  title: string;
+  dueAt: Date;
+  timezone: string;
+}
 
 export interface HomeViewData {
   preferredName?: string | null;
@@ -19,6 +32,7 @@ export interface HomeViewData {
   aiEnabled: boolean;
   timezone?: string | null;
   tasks?: TaskDisplayItem[];
+  reminders?: ReminderDisplayItem[];
 }
 
 export function buildHomeView(data: HomeViewData): HomeView {
@@ -57,6 +71,55 @@ export function buildHomeView(data: HomeViewData): HomeView {
 
   blocks.push({ type: 'divider' });
   blocks.push(...buildTasksSectionBlocks(data.tasks ?? [], data.timezone ?? 'UTC'));
+  blocks.push({ type: 'divider' });
+
+  blocks.push({
+    type: 'section',
+    text: { type: 'mrkdwn', text: '*Upcoming reminders*' },
+    accessory: {
+      type: 'button',
+      text: { type: 'plain_text', text: 'New Reminder', emoji: true },
+      action_id: ACTION_OPEN_CREATE_REMINDER,
+    },
+  });
+
+  const reminders = data.reminders ?? [];
+  if (reminders.length === 0) {
+    blocks.push({
+      type: 'section',
+      text: { type: 'mrkdwn', text: '_No upcoming reminders scheduled._' },
+    });
+  } else {
+    for (const r of reminders.slice(0, 5)) {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `⏰ *${r.title}*\n_${formatLocalDateTime(r.dueAt, r.timezone)} (${r.timezone})_`,
+        },
+      });
+      blocks.push({
+        type: 'actions',
+        block_id: `home_reminder_actions_${r.id}`,
+        elements: [
+          {
+            type: 'button',
+            text: { type: 'plain_text', text: 'Snooze 15m' },
+            action_id: ACTION_REMINDER_SNOOZE_15,
+            value: r.id,
+          },
+          {
+            type: 'button',
+            text: { type: 'plain_text', text: 'Cancel' },
+            style: 'danger',
+            action_id: ACTION_REMINDER_CANCEL,
+            value: r.id,
+          },
+        ],
+      });
+    }
+  }
+
   blocks.push({ type: 'divider' });
 
   blocks.push({

@@ -39,8 +39,10 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
   ).length;
   const completedTasks = tasks.filter((t) => t.status === 'COMPLETED').length;
 
-  const reminders = await db.orm.public.Reminder.where({ userId: user.id, status: 'PENDING' })
-    .select('id')
+  const reminders = await db.orm.public.Reminder.where({ userId: user.id })
+    .where((r) => r.status.in(['PENDING', 'PROCESSING']))
+    .orderBy((r) => r.dueAt.asc())
+    .limit(15)
     .all();
 
   return {
@@ -51,6 +53,7 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     pendingTasks,
     completedTasks,
     tasks,
+    reminders,
     upcomingReminders: reminders.length,
     quietMode: Boolean(
       preference?.notificationsPaused ||

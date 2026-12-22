@@ -3,10 +3,11 @@ import { WebClient } from '@slack/web-api';
 import { loadEnv } from './config/env.js';
 import {
   dispatchPendingOutboxJobs,
-  recoverStaleOutboxJobs,
   registerDmReplyWorker,
 } from './jobs/outbox.dispatcher.js';
 import { createQueue } from './jobs/queue.js';
+import { runReconciliationCycle } from './jobs/reconciliation.worker.js';
+import { registerReminderWorker } from './jobs/reminder.worker.js';
 import { createLogger } from './shared/logger.js';
 
 const env = loadEnv();
@@ -20,9 +21,10 @@ async function start(): Promise<void> {
   if (env.SLACK_BOT_TOKEN) {
     const slackClient = new WebClient(env.SLACK_BOT_TOKEN);
     await registerDmReplyWorker(boss, slackClient, logger);
-    logger.info('Registered Slack DM reply worker');
+    await registerReminderWorker(boss, slackClient, logger);
+    logger.info('Registered Slack DM reply and reminder workers');
   } else {
-    logger.warn('SLACK_BOT_TOKEN not set; DM reply worker not registered');
+    logger.warn('SLACK_BOT_TOKEN not set; Slack delivery workers not registered');
   }
 
   let polling = false;
@@ -31,7 +33,6 @@ async function start(): Promise<void> {
     polling = true;
     void (async () => {
       try {
-        await recoverStaleOutboxJobs(logger);
         const count = await dispatchPendingOutboxJobs(boss, logger);
         if (count > 0) {
           logger.info('Dispatched outbox jobs', { count });
@@ -44,6 +45,21 @@ async function start(): Promise<void> {
     })();
   }, 2_000);
 
+  let reconciling = false;
+  const reconcileTimer = setInterval(() => {
+    if (reconciling) return;
+    reconciling = true;
+    void (async () => {
+      try {
+        await runReconciliationCycle(logger);
+      } catch (err) {
+        logger.error('Reconciliation cycle failed', { err });
+      } finally {
+        reconciling = false;
+      }
+    })();
+  }, 30_000);
+
   const heartbeat = setInterval(() => {
     logger.debug('Worker heartbeat');
   }, 30_000);
@@ -51,6 +67,7 @@ async function start(): Promise<void> {
   const shutdown = (signal: string): void => {
     logger.info('Shutting down background worker', { signal });
     clearInterval(pollTimer);
+    clearInterval(reconcileTimer);
     clearInterval(heartbeat);
     void boss.stop().finally(() => process.exit(0));
   };
