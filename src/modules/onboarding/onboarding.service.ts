@@ -30,7 +30,10 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
   const user = await upsertUser({ workspaceId: workspace.id, slackUserId });
   const preference = await db.orm.public.UserPreference.where({ userId: user.id }).first();
 
-  const tasks = await db.orm.public.Task.where({ userId: user.id }).select('status').all();
+  const tasks = await db.orm.public.Task.where({ userId: user.id })
+    .orderBy((t) => t.createdAt.desc())
+    .limit(30)
+    .all();
   const pendingTasks = tasks.filter(
     (t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS',
   ).length;
@@ -47,6 +50,7 @@ export async function getHomeState(slackTeamId: string, slackUserId: string) {
     onboarded: preference !== null,
     pendingTasks,
     completedTasks,
+    tasks,
     upcomingReminders: reminders.length,
     quietMode: Boolean(
       preference?.notificationsPaused ||

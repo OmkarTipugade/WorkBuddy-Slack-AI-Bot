@@ -1,5 +1,9 @@
 import type { HomeView, KnownBlock } from '@slack/types';
 import {
+  buildTasksSectionBlocks,
+  type TaskDisplayItem,
+} from '../blocks/tasks.blocks.js';
+import {
   ACTION_OPEN_ONBOARDING,
   ACTION_OPEN_PREFERENCES,
   buildWelcomeBlocks,
@@ -14,6 +18,7 @@ export interface HomeViewData {
   quietMode: boolean;
   aiEnabled: boolean;
   timezone?: string | null;
+  tasks?: TaskDisplayItem[];
 }
 
 export function buildHomeView(data: HomeViewData): HomeView {
@@ -51,14 +56,8 @@ export function buildHomeView(data: HomeViewData): HomeView {
   });
 
   blocks.push({ type: 'divider' });
-
-  blocks.push({
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: '*Quick actions*\nTask creation and reminders are arriving in the next phases. You can update your setup and privacy preferences anytime below.',
-    },
-  });
+  blocks.push(...buildTasksSectionBlocks(data.tasks ?? [], data.timezone ?? 'UTC'));
+  blocks.push({ type: 'divider' });
 
   blocks.push({
     type: 'actions',

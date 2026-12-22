@@ -27,6 +27,7 @@ export function registerAppHomeHandler(
           quietMode: state.quietMode,
           aiEnabled: Boolean(state.preference?.aiConsentAt),
           timezone: state.preference?.timezone ?? null,
+          tasks: state.tasks,
         }),
       });
     } catch (err) {
