@@ -1,10 +1,9 @@
 import 'dotenv/config';
 import { WebClient } from '@slack/web-api';
+import { JarvisLabsProvider } from './ai/jarvislabs.provider.js';
 import { loadEnv } from './config/env.js';
-import {
-  dispatchPendingOutboxJobs,
-  registerDmReplyWorker,
-} from './jobs/outbox.dispatcher.js';
+import { registerConversationWorker } from './jobs/conversation.worker.js';
+import { dispatchPendingOutboxJobs } from './jobs/outbox.dispatcher.js';
 import { createQueue } from './jobs/queue.js';
 import { runReconciliationCycle } from './jobs/reconciliation.worker.js';
 import { registerReminderWorker } from './jobs/reminder.worker.js';
@@ -18,11 +17,23 @@ async function start(): Promise<void> {
 
   const boss = await createQueue(env.DATABASE_URL, logger);
 
+  const aiProvider =
+    env.AI_API_KEY && env.AI_BASE_URL && env.AI_MODEL
+      ? new JarvisLabsProvider({
+          apiKey: env.AI_API_KEY,
+          baseUrl: env.AI_BASE_URL,
+          model: env.AI_MODEL,
+          timeoutMs: env.AI_TIMEOUT_MS,
+        })
+      : null;
+
   if (env.SLACK_BOT_TOKEN) {
     const slackClient = new WebClient(env.SLACK_BOT_TOKEN);
-    await registerDmReplyWorker(boss, slackClient, logger);
+    await registerConversationWorker(boss, { aiProvider, slackClient, logger });
     await registerReminderWorker(boss, slackClient, logger);
-    logger.info('Registered Slack DM reply and reminder workers');
+    logger.info('Registered Slack conversation and reminder workers', {
+      aiConfigured: aiProvider !== null,
+    });
   } else {
     logger.warn('SLACK_BOT_TOKEN not set; Slack delivery workers not registered');
   }

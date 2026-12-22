@@ -3,6 +3,7 @@ import { completeOnboarding, getHomeState } from '../modules/onboarding/onboardi
 import { onboardingPreferencesSchema } from '../modules/preferences/preference.schema.js';
 import { assertAllowedWorkspace, assertVerifiedSlackUser } from '../shared/authorization.js';
 import type { Logger } from '../shared/logger.js';
+import { registerPendingActionHandlers } from './actions/pending-action.actions.js';
 import { registerReminderHandlers } from './actions/reminder.actions.js';
 import { registerTaskHandlers } from './actions/task.actions.js';
 import {
@@ -56,6 +57,7 @@ export function createSlackApp(config: SlackAppConfig): {
   registerMessageHandler(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
   registerTaskHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
   registerReminderHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
+  registerPendingActionHandlers(app, { allowedTeamId: config.allowedTeamId, logger: config.logger });
 
   const openModalHandler = async ({
     ack,
