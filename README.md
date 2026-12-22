@@ -21,7 +21,7 @@ Only two bot scopes are required:
 | `chat:write` | Send messages as WorkBuddy |
 | `im:history` | Receive messages sent to WorkBuddy in its own DMs |
 
-See [`manifest.example.yaml`](./manifest.example.yaml) for the clean HTTP-mode Slack manifest (`socket_mode_enabled: false`).
+See [`manifest.example.yaml`](./manifest.example.yaml) (use `manifest.yaml`) for the clean HTTP-mode Slack manifest (`socket_mode_enabled: false`).
 
 ## Local Setup
 
