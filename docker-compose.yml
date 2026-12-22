@@ -1,0 +1,44 @@
+# WorkBuddy — LOCAL DEVELOPMENT ONLY
+#
+# Docker Compose v2.24+ recommended.
+# Start the database before the application is implemented:
+#   docker compose up -d postgres
+#
+# After creating package.json, package-lock.json, Prisma schema/config,
+# and src/main.ts + src/worker.ts:
+#   docker compose --profile app run --rm api npx prisma migrate dev --name init
+#   docker compose --profile app up -d
+#
+# Start the separate test database:
+#   docker compose --profile test up -d postgres-test
+#
+# Never use these local credentials for production.
+
+name: workbuddy
+
+x-app-defaults: &app-defaults
+  image: node:22-bookworm
+  working_dir: /app
+  init: true
+  env_file:
+    - path: ./.env.development
+      required: false
+  environment:
+    NODE_ENV: development
+    TZ: UTC
+    DATABASE_URL: "postgresql://workbuddy:workbuddy_dev@postgres:5432/workbuddy?schema=public"
+    PORT: "3000"
+  volumes:
+    - .:/app
+    # Keep Linux container dependencies separate from macOS node_modules.
+    - node_modules:/app/node_modules
+  networks:
+    - development
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: workbuddy
+      POSTGRES_PASSWORD: workbuddy_dev
