@@ -90,6 +90,8 @@ export function registerMessageHandler(
           dedupeKey: deliveryKey,
           status: 'PENDING',
         });
+
+        options.logger.info('Queued DM reply outbox job', { deliveryKey, channelId, messageTs });
       });
     } catch (err) {
       options.logger.error('Failed to process inbound DM event', { err });

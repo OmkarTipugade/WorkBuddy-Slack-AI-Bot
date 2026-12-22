@@ -55,12 +55,12 @@ settings:
       - message.channels
       - message.groups
       - message.im
-    request_url: https://ngrok-free.app/slack/events
+    request_url: https://7e3c-103-93-199-161.ngrok-free.app/slack/events
   interactivity:
     is_enabled: true
-    request_url: https://ngrok-free.app/slack/events
+    request_url: https://7e3c-103-93-199-161.ngrok-free.app/slack/events
   org_deploy_enabled: true
-  socket_mode_enabled: true
+  socket_mode_enabled: false
   is_mcp_enabled: true
   token_rotation_enabled: false
   app_level_token_rotation_enabled: false
