@@ -3,6 +3,7 @@ import { WebClient } from '@slack/web-api';
 import { JarvisLabsProvider } from './ai/jarvislabs.provider.js';
 import { loadEnv } from './config/env.js';
 import { runCheckInCycle } from './jobs/check-in.worker.js';
+import { runCleanupCycle } from './jobs/cleanup.worker.js';
 import { registerConversationWorker } from './jobs/conversation.worker.js';
 import { dispatchPendingOutboxJobs } from './jobs/outbox.dispatcher.js';
 import { createQueue } from './jobs/queue.js';
@@ -83,8 +84,9 @@ async function start(): Promise<void> {
     void (async () => {
       try {
         await runReconciliationCycle(logger);
+        await runCleanupCycle(logger);
       } catch (err) {
-        logger.error('Reconciliation cycle failed', { err });
+        logger.error('Reconciliation/cleanup cycle failed', { err });
       } finally {
         reconciling = false;
       }

@@ -21,6 +21,7 @@ import {
   ACTION_OPEN_PREFERENCES,
   buildWelcomeBlocks,
 } from '../blocks/welcome.blocks.js';
+import { ACTION_OPEN_PRIVACY } from './privacy.modal.js';
 import { ACTION_OPEN_CREATE_REMINDER } from './reminder.modal.js';
 
 export interface ReminderDisplayItem {
@@ -148,6 +149,11 @@ export function buildHomeView(data: HomeViewData): HomeView {
         },
         action_id: data.onboarded ? ACTION_OPEN_PREFERENCES : ACTION_OPEN_ONBOARDING,
         ...(data.onboarded ? {} : { style: 'primary' as const }),
+      },
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: 'Export / Delete Data', emoji: true },
+        action_id: ACTION_OPEN_PRIVACY,
       },
     ],
   });
